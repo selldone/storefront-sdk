@@ -24,6 +24,8 @@ import {XapiAuthSMS} from "@selldone/sdk-storefront/auth/sms/XapiAuthSMS";
  * @param {string | number} dial_code - The dial code of the country/region (e.g., +1 for the US).
  * @param {string} country_code - The ISO code of the country (e.g., 'US' for the United States).
  * @param {string | number} phone - The phone number to which the OTP should be sent.
+ * @param {string | null} [captcha] - Token from the shop's CAPTCHA widget. Required only when the shop's public
+ *                                   info has `captcha.sms` set; render the widget with `captcha.provider` and `captcha.site_key`.
  *
  * @returns {Promise<ISMSRequestOTPServerResponse>} - Returns a promise that resolves with the
  *                                                    server's response to the OTP request.
@@ -41,11 +43,13 @@ export default function XapiAuthSMSRequestOtp(
   dial_code: string | number,
   country_code: string,
   phone: string | number,
+  captcha?: string | null,
 ) {
   const params = {
     dial_code: dial_code,
     country_code: country_code,
     phone: phone,
+    ...(captcha ? { captcha } : {}),
   };
   const url = window.XAPI.SHOP_LOGIN_REQUEST(this.shop_name);
   return this.postNow<XapiAuthSMSRequestOtpTypes.IResponse>(url, params);

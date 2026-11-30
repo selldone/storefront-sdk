@@ -24,6 +24,8 @@ import {XapiAuthEmail} from "@selldone/sdk-storefront/auth/email/XapiAuthEmail";
  *
  * @param this - The XapiAuthEmail instance, bound to the function.
  * @param email - The email address to which the OTP should be sent.
+ * @param captcha - Token from the shop's CAPTCHA widget. Required only when the shop's public info has
+ *                  `captcha.email` set; render the widget with `captcha.provider` and `captcha.site_key`.
  * @returns A Promise that resolves to an IResponse object containing the success status and email.
  *
  * @example
@@ -46,9 +48,10 @@ import {XapiAuthEmail} from "@selldone/sdk-storefront/auth/email/XapiAuthEmail";
  * ```
  */
 
-export default function XapiAuthEmailRequestOtp(this: XapiAuthEmail, email: string) {
+export default function XapiAuthEmailRequestOtp(this: XapiAuthEmail, email: string, captcha?: string | null) {
   const params = {
     email: email,
+    ...(captcha ? { captcha } : {}),
   };
   const url = window.XAPI.POST_SHOP_LOGIN_EMAIL_REQUEST(this.shop_name);
   return this.postNow<XapiAuthEmailRequestOtpTypes.IResponse>(url, params);
