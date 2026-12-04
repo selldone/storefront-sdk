@@ -20,7 +20,7 @@ import {Basket} from "@selldone/core-js/models/shop/order/basket/basket.model";
 /**
  * Adds an item to the basket.
  *
- * This function is used to add a specified product variant to the basket with the given quantity and optional parameters.
+ * A vendor offer identifies a separate line in a marketplace basket. Pass an existing basket item ID to set its quantity.
  *
  * @param {number} product_id - The ID of the product to be added.
  * @param {number | null} variant_id - The ID of the product variant, or null if not applicable.
@@ -71,6 +71,7 @@ export default function XapiBasketAddItem(
     preferences: options?.preferences,
 
     vendor_product_id: options?.vendor_product_id, // 🟣 Marketplace 🟣
+    basket_item_id: options?.basket_item_id,
 
     price_id: options?.price_id, // 🎗️ Subscription
   };
@@ -105,6 +106,7 @@ export namespace XapiBasketAddItemTypes {
     currency?: keyof typeof Currency;
     preferences?: BasketItem.IPreferences | null;
     vendor_product_id?: number | null;
+    basket_item_id?: number;
     price_id?: number | null;
   }
 }

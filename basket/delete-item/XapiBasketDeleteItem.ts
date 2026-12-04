@@ -19,7 +19,7 @@ import {Basket} from "@selldone/core-js/index";
 /**
  * Deletes an item from the basket.
  *
- * This function is used to remove a specified product variant from the basket.
+ * Pass a basket item or vendor offer ID when more than one line matches the product and variant.
  *
  * @param {number} product_id - The ID of the product to be deleted.
  * @param {number | null} variant_id - The ID of the product variant, or null if not applicable.
@@ -51,6 +51,8 @@ export default function XapiBasketDeleteItem(
       : window.$storefront.currency.code,
 
     variant_id: variant_id,
+    basket_item_id: options?.basket_item_id,
+    vendor_product_id: options?.vendor_product_id,
   };
 
   const url = window.XAPI.DELETE_PHYSICAL_ITEM_FROM_BASKET(
@@ -73,5 +75,7 @@ export namespace XapiBasketDeleteItemTypes {
 
   export interface IOption {
     currency?: keyof typeof Currency;
+    basket_item_id?: number;
+    vendor_product_id?: number;
   }
 }

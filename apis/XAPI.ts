@@ -1618,6 +1618,24 @@ export class XAPI {
     return `${this.selldone_xapi_url}/shops/@${shop_name}/baskets/${basket_id}/receipt/pdf`;
   }
 
+  /** List the issued credit notes visible to the buyer of this order. */
+  GET_ORDER_BASKET_CREDIT_NOTES(
+    shop_name: string,
+    basket_id: string | number,
+  ): string {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/baskets/${basket_id}/credit-notes`;
+  }
+
+  /** Preview or download one issued credit note with the order's access proof. */
+  GET_ORDER_BASKET_CREDIT_NOTE_PDF(
+    shop_name: string,
+    basket_id: string | number,
+    credit_note_id: number,
+    download = false,
+  ): string {
+    return `${this.GET_ORDER_BASKET_CREDIT_NOTES(shop_name, basket_id)}/${credit_note_id}/pdf${download ? "?download=1" : ""}`;
+  }
+
   /**
    * Build the XAPI URL for order pos basket info.
    *

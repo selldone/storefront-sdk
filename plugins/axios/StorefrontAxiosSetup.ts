@@ -72,6 +72,23 @@ export function StorefrontAxiosSetup(cookie_key_access_token:string='access_toke
     console.warn("CSRF token not found!");
   }
 
+  const storefrontApi = SetupService.GetMetaValue("selldone-xapi");
+  if (storefrontApi) {
+    const apiUrl = new URL(storefrontApi, window.location.origin);
+    if (apiUrl.origin === window.location.origin) {
+      const apiPath = apiUrl.pathname.replace(/\/$/, "") + "/";
+      axios.interceptors.request.use(config => {
+        const url = new URL(axios.getUri(config), window.location.href);
+        if (url.origin === apiUrl.origin && url.pathname.startsWith(apiPath)) {
+          // Storefront requests use a customer bearer token or S-Guest, even on a shared origin.
+          config.headers.delete(["X-CSRF-TOKEN", "X-XSRF-TOKEN"]);
+          config.withXSRFToken = false;
+        }
+        return config;
+      });
+    }
+  }
+
   // 🞧 Header: Previous and current location (when app open)
   window.axios.defaults.headers.common["S-Referrer"] =
     SetupService.GetReferrerMeta();
