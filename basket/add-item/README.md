@@ -27,9 +27,13 @@ interface IOption {
   currency?: keyof typeof Currency;
   preferences?: BasketItem.IPreferences | null;
   vendor_product_id?: number | null;
+  basket_item_id?: number;
+  add_quantity?: boolean;
   price_id?: number | null;
 }
 ```
+
+For a physical product with a pricing form, send `add_quantity: true` and the selected `preferences`. The basket increments the line with the same variant, offer, and configuration, or creates a separate line when the configuration differs. Pass `basket_item_id` to set the quantity of a specific line.
 
 ## Response Structure
 ```typescript
