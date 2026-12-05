@@ -744,6 +744,11 @@ export class XAPI {
     return `${this.selldone_xapi_url}/shops/@${shop_name}/products/${product_id}/info`;
   }
 
+  /** Available units by night for a room type or by hour for an appointment date. */
+  GET_PRODUCT_SERVICE_CAPACITY(shop_name: string, product_id: string | number): string {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/products/${product_id}/service-capacity`;
+  }
+
   /**
    * Build the XAPI URL for product info card.
    *
