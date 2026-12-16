@@ -71,7 +71,7 @@ jobs:
           npm pkg set gitHead="$GITHUB_SHA"
       - name: Build declarations and browser, ESM and CommonJS bundles
         run: |
-          npm install --ignore-scripts --no-audit --no-fund
+          npm install --ignore-scripts --no-audit --no-fund --no-save @types/node@24
           # Standalone builds have no workspace aliases. Keep self imports relative in declarations too.
           node --input-type=module <<'JS'
           import fs from 'node:fs'
@@ -79,6 +79,7 @@ jobs:
           import ts from 'typescript'
           const config = ts.readConfigFile('sdk-tsconfig.json', ts.sys.readFile).config
           config.compilerOptions.rootDir = '.'
+          config.compilerOptions.types = ['node']
           fs.writeFileSync('sdk-tsconfig.json', JSON.stringify(config))
           for (const file of fs.globSync('**/*.ts', { exclude: ['node_modules/**', 'dist/**', 'tests/**', '**/*.test.ts'] })) {
             const source = fs.readFileSync(file, 'utf8')
