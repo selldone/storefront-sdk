@@ -85,6 +85,8 @@ export namespace XapiProductSubscriptionContentListTypes {
       >;
     })[];
     total: number;
+    /** Set while the store's file downloads are paused. `resumes_at`: first day (UTC) files can be downloaded again. */
+    downloads_paused?: { resumes_at: string | null } | null;
   }
 
   /**
