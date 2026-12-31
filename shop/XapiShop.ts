@@ -62,15 +62,19 @@ export class XapiShop extends APIAbstract {
   }
 
   /**
-   * Fetches information about a shop.
+   * Fetches information about a shop. Each call counts as a visit, unless it is a refresh.
    *
+   * @param refresh - Set it to true to load the data again during the same visit, for example after a sign-in or a
+   * language change. It counts no visit and returns only a popup that is not in the `S-Pops` header.
    * @returns Promise that resolves with shop information.
    */
-  public fetchShop(): Promise<XapiShop.IGetShopInfoResponse> {
+  public fetchShop(
+    refresh: boolean = false,
+  ): Promise<XapiShop.IGetShopInfoResponse> {
     const url = window.XAPI.GET_SHOP_INFO(this.shop_name);
     // @ts-ignore
     const guest_codes = StorefrontLocalStorages.GetShopHistoryGuestAllCodes().limit(10); // We use it to get pending transactions!
-    const params = { guest_codes: guest_codes };
+    const params = { guest_codes: guest_codes, refresh: refresh ? 1 : null };
     return this.getNow<XapiShop.IGetShopInfoResponse>(url, params);
   }
 }

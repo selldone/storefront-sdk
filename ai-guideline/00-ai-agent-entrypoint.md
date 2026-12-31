@@ -123,6 +123,8 @@ GET https://xapi.selldone.com/shops/@{shop}/info
 
 Store response fields: `shop`, `baskets`, `pending_transactions`, `club`, `orders_state`, `initial_location`, `seen_pops`, and `shop.guest_code`. Persist and send `S-Guest` for guest baskets.
 
+Each call counts as a visit. To load the data again during the same visit (after a sign-in, a language change or a basket change), send `refresh=1` and the latest `seen_pops` in `S-Pops`. No visit is counted, and only a popup the visitor has not seen is returned.
+
 ### 3. Routing And Layout
 
 Build the route tree from `_generated/route-index.md`. Prefix paths with `shop-prefix-address` if the shop is mounted under a subpath. Implement dynamic home selection from `custom-home`: `blog`, `avocado`, `hyper`, `community`, `shop`, `map`, numeric landing page id, or default shop listing.

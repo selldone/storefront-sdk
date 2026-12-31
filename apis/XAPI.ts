@@ -1557,6 +1557,15 @@ export class XAPI {
 
   // ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
+  /** @endpoint POST /shops/@{shop}/baskets/{basket_id}/service/{item_id}/messages */
+  POST_ORDER_SERVICE_MESSAGE(
+    shop_name: string,
+    basket_id: string | number,
+    item_id: string | number,
+  ): string {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/baskets/${basket_id}/service/${item_id}/messages`;
+  }
+
   /**
    * Build the XAPI URL for customer order withdrawal.
    *
@@ -2850,6 +2859,44 @@ export class XAPI {
   //―――――――――――――――――――――― Contact Us ――――――――――――――――――――
 
   /**
+   * Build the XAPI URL for what the store chat shows before the first message.
+   *
+   * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
+   *
+   * @endpoint GET /shops/@{shop}/contact-us
+   * @auth Public. A customer token adds the latest order and allows photos.
+   *
+   * Path parameters:
+   * - `shop_name`: Public shop name after `@`. Missing or penalized shops return 404.
+   *
+   * Response:
+   * - `hours`: `open` and `until` (UTC time of the next change), or null when the shop has no time zone.
+   * - `answer_minutes`: Usual time to the first answer, or null before there are enough answers.
+   * - `team`: Up to three people who answer customers, with `id` and first `name`.
+   * - `faqs`: Up to three common questions with their answers.
+   * - `order`: Latest order of the signed-in customer, or null.
+   * - `max_photos`: Photos one message can have. 0 for a guest.
+   * - `live`: Socket address and private channel where a signed-in customer hears about new answers, or null. See `POST_SHOP_TICKETS_LIVE`.
+   *
+   * Possible errors:
+   * - 404 `not_found`: shop route binding failed.
+   * - 429 `too_many_requests`: XAPI throttle limit exceeded.
+   *
+   * @returns Absolute XAPI URL string based on the `selldone-xapi` meta tag.
+   *
+   * @example
+   * ```ts
+   * const xapi = new XAPI();
+   * const url = xapi.GET_CONTACT_WELCOME("my-shop");
+   * const response = await fetch(url, { method: "GET" });
+   * const data = await response.json();
+   * ```
+   */
+  GET_CONTACT_WELCOME(shop_name: string) {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contact-us`;
+  }
+
+  /**
    * Build the XAPI URL for contact us form.
    *
    * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
@@ -2867,6 +2914,7 @@ export class XAPI {
    * - `name`, `email`, `phone`, `url`, `category`, and `message` are validated/read by `ShopContactCustomersController::api_sendShopMessage`.
    *
    * Response:
+   * - `contact`: The new conversation. A visitor without an account also gets its `chat_key`: keep it in this browser only, and send it in the `S-Chat` header to read and answer the conversation.
    * - Raw Selldone JSON response returned by the cited controller. Success responses commonly include `success: true` plus endpoint-specific keys; validation failures use Laravel validation error JSON.
    *
    * Possible errors:
@@ -4076,10 +4124,11 @@ export class XAPI {
    * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
    *
    * @endpoint GET /shops/@{shop}/contacts
-   * @auth Customer token (`auth:api`).
+   * @auth Customer token (`auth:api`). With `guest`: the `chat_key` of the conversation in the `S-Chat` header.
    *
    * Path parameters:
    * - `shop_name`: Public shop name passed to the `{shop}` route binding after `@`; missing or penalized shops return 404 in `RouteServiceProvider`.
+   * - `guest`: True for a visitor without an account, who opens the one conversation `POST_CONTACT_US_FORM` returned a `chat_key` for (`/contacts/guest`). It ends 30 days after the last change.
    *
    * Query parameters:
    * - No query string is appended by this SDK method unless shown in its URL template. Any controller-specific query filters are read directly by the cited backend method.
@@ -4107,8 +4156,77 @@ export class XAPI {
    * const data = await response.json();
    * ```
    */
-  GET_SHOP_TICKETS_LIST(shop_name: string) {
-    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts`;
+  GET_SHOP_TICKETS_LIST(shop_name: string, guest = false) {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts${guest ? "/guest" : ""}`;
+  }
+
+  /**
+   * Build the XAPI URL that lets a socket into the private chat channel of the signed-in customer.
+   *
+   * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
+   *
+   * Connect a Pusher-compatible client to the `live` address of `GET_CONTACT_WELCOME` first. The event `changed` on the channel carries the `id` of a conversation to read again, never its text.
+   *
+   * @endpoint POST /shops/@{shop}/contacts/live
+   * @auth Customer token (`auth:api`). With `guest`: the `chat_key` of the conversation in the `S-Chat` header.
+   *
+   * Path parameters:
+   * - `shop_name`: Public shop name after `@`. Missing or penalized shops return 404.
+   * - `guest`: True for a visitor without an account, who opens the one conversation `POST_CONTACT_US_FORM` returned a `chat_key` for (`/contacts/guest`). It ends 30 days after the last change.
+   *
+   * Body:
+   * - `socket_id`: ID of the open socket connection.
+   *
+   * Response:
+   * - `auth`: Signature for the channel subscription.
+   *
+   * Possible errors:
+   * - 401 `unauthenticated`: missing or expired Passport customer token.
+   * - 403 `forbidden`: the token belongs to another shop.
+   * - 422 `validation_error`: Laravel validation failure with field-level errors.
+   * - 429 `too_many_requests`: XAPI throttle limit exceeded.
+   *
+   * @returns Absolute XAPI URL string based on the `selldone-xapi` meta tag.
+   */
+  POST_SHOP_TICKETS_LIVE(shop_name: string, guest = false) {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts${guest ? "/guest" : ""}/live`;
+  }
+
+  /**
+   * Build the XAPI URL for one conversation of the signed-in customer.
+   *
+   * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
+   *
+   * Reading a conversation also records that the customer saw the answers of the team.
+   *
+   * @endpoint GET /shops/@{shop}/contacts/{contact_id}
+   * @auth Customer token (`auth:api`). With `guest`: the `chat_key` of the conversation in the `S-Chat` header.
+   *
+   * Path parameters:
+   * - `shop_name`: Public shop name after `@`. Missing or penalized shops return 404.
+   * - `contact_id`: Conversation id.
+   * - `guest`: True for a visitor without an account, who opens the one conversation `POST_CONTACT_US_FORM` returned a `chat_key` for (`/contacts/guest`). It ends 30 days after the last change.
+   *
+   * Response:
+   * - `contact`: The conversation with its messages. Photo links inside it are signed and expire after about two hours.
+   *
+   * Possible errors:
+   * - 401 `unauthenticated`: missing or expired Passport customer token.
+   * - 404 `not_found`: shop route binding failed or the addressed resource does not belong to the shop/user.
+   * - 429 `too_many_requests`: XAPI throttle limit exceeded.
+   *
+   * @returns Absolute XAPI URL string based on the `selldone-xapi` meta tag.
+   *
+   * @example
+   * ```ts
+   * const xapi = new XAPI();
+   * const url = xapi.GET_SHOP_TICKET("my-shop", 77);
+   * const response = await fetch(url, { method: "GET" });
+   * const data = await response.json();
+   * ```
+   */
+  GET_SHOP_TICKET(shop_name: string, contact_id: number | string, guest = false) {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts${guest ? "/guest" : ""}/${contact_id}`;
   }
 
   /**
@@ -4117,17 +4235,20 @@ export class XAPI {
    * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
    *
    * @endpoint PUT /shops/@{shop}/contacts/{contact_id}
-   * @auth Customer token (`auth:api`).
+   * @auth Customer token (`auth:api`). With `guest`: the `chat_key` of the conversation in the `S-Chat` header.
    *
    * Path parameters:
    * - `shop_name`: Public shop name passed to the `{shop}` route binding after `@`; missing or penalized shops return 404 in `RouteServiceProvider`.
    * - `contact_id`: Customer support/contact ticket id.
+   * - `guest`: True for a visitor without an account, who opens the one conversation `POST_CONTACT_US_FORM` returned a `chat_key` for (`/contacts/guest`). It ends 30 days after the last change.
    *
    * Query parameters:
    * - None unless the cited backend controller reads query values.
    *
    * Request body:
-   * - `message` is required by `ShopContactCustomersController::api_sendContactMessage`.
+   * - `message`: Text, up to 10000 characters. Needed unless photos go along.
+   * - `photos[]`: Up to 4 PNG, JPEG or WebP files, 5 MB each. Send multipart data as POST with `_method=PUT`.
+   * - `about[type]`, `about[id]`: Optional product, or order of the customer, the message is about.
    *
    * Response:
    * - Raw Selldone JSON response returned by the cited controller. Success responses commonly include `success: true` plus endpoint-specific keys; validation failures use Laravel validation error JSON.
@@ -4152,8 +4273,9 @@ export class XAPI {
   PUT_SHOP_TICKET_UPDATE_MESSAGE(
     shop_name: string,
     contact_id: number | string,
+    guest = false,
   ) {
-    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts/${contact_id}`;
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts${guest ? "/guest" : ""}/${contact_id}`;
   }
 
   /**
@@ -4208,11 +4330,12 @@ export class XAPI {
    * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
    *
    * @endpoint POST /shops/@{shop}/contacts/{contact_id}/close
-   * @auth Customer token (`auth:api`).
+   * @auth Customer token (`auth:api`). With `guest`: the `chat_key` of the conversation in the `S-Chat` header.
    *
    * Path parameters:
    * - `shop_name`: Public shop name passed to the `{shop}` route binding after `@`; missing or penalized shops return 404 in `RouteServiceProvider`.
    * - `contact_id`: Customer support/contact ticket id.
+   * - `guest`: True for a visitor without an account, who opens the one conversation `POST_CONTACT_US_FORM` returned a `chat_key` for (`/contacts/guest`). It ends 30 days after the last change.
    *
    * Query parameters:
    * - None unless the cited backend controller reads query values.
@@ -4240,8 +4363,8 @@ export class XAPI {
    * const data = await response.json();
    * ```
    */
-  POST_SHOP_TICKET_CLOSE(shop_name: string, contact_id: number | string) {
-    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts/${contact_id}/close`;
+  POST_SHOP_TICKET_CLOSE(shop_name: string, contact_id: number | string, guest = false) {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts${guest ? "/guest" : ""}/${contact_id}/close`;
   }
 
   /**
@@ -4250,11 +4373,12 @@ export class XAPI {
    * This method only constructs the storefront XAPI endpoint URL; it does not execute the request. Send query/body data with your HTTP client and preserve exact Selldone API/database field names.
    *
    * @endpoint PUT /shops/@{shop}/contacts/{contact_id}/rate
-   * @auth Customer token (`auth:api`).
+   * @auth Customer token (`auth:api`). With `guest`: the `chat_key` of the conversation in the `S-Chat` header.
    *
    * Path parameters:
    * - `shop_name`: Public shop name passed to the `{shop}` route binding after `@`; missing or penalized shops return 404 in `RouteServiceProvider`.
    * - `contact_id`: Customer support/contact ticket id.
+   * - `guest`: True for a visitor without an account, who opens the one conversation `POST_CONTACT_US_FORM` returned a `chat_key` for (`/contacts/guest`). It ends 30 days after the last change.
    *
    * Query parameters:
    * - None unless the cited backend controller reads query values.
@@ -4282,8 +4406,8 @@ export class XAPI {
    * const data = await response.json();
    * ```
    */
-  PUT_SHOP_TICKET_RATE(shop_name: string, contact_id: number | string) {
-    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts/${contact_id}/rate`;
+  PUT_SHOP_TICKET_RATE(shop_name: string, contact_id: number | string, guest = false) {
+    return `${this.selldone_xapi_url}/shops/@${shop_name}/contacts${guest ? "/guest" : ""}/${contact_id}/rate`;
   }
 
   //―――――――――――――――――――――― Avocado ――――――――――――――――――――
@@ -6223,6 +6347,59 @@ export class XAPI {
     key = "newsletter",
   ) {
     return `${this.selldone_xapi_url}/shops/${shop_id}/audience/${key}`;
+  }
+
+  /**
+   * Build the XAPI URL of a form as a visitor sees it.
+   *
+   * @endpoint GET /shops/{shop_id}/forms/{code}
+   * @auth Public. The shop must be active.
+   *
+   * Path parameters:
+   * - `shop_id`: Numeric shop id.
+   * - `code`: Public code of the form, the last part of its link.
+   *
+   * Response:
+   * - `form`: whether it is open, its questions, look, languages and texts.
+   *
+   * Possible errors:
+   * - 404 `not_found`: this shop has no such form.
+   * - 429 `too_many_requests`: XAPI throttle limit exceeded.
+   *
+   * @returns XAPI URL string based on the `selldone-xapi` meta tag.
+   *
+   * @example
+   * ```ts
+   * const { data } = await axios.get(window.XAPI.GET_FORM(123, "k7m2x9qa"));
+   * ```
+   */
+  GET_FORM(shop_id: string | number, code: string) {
+    return `${this.selldone_xapi_url}/shops/${shop_id}/forms/${code}`;
+  }
+
+  /**
+   * Build the XAPI URL of the script that shows a form.
+   *
+   * It fills every element with `data-selldone-form="{code}"` each time it runs, and always loads the form as it is now.
+   *
+   * @endpoint GET /shops/{shop_id}/forms/{code}/script
+   * @auth Public. The shop must be active.
+   *
+   * Path parameters:
+   * - `shop_id`: Numeric shop id.
+   * - `code`: Public code of the form, the last part of its link.
+   *
+   * Response:
+   * - JavaScript, not JSON. Use it as the `src` of a script element.
+   *
+   * Possible errors:
+   * - 404 `not_found`: this shop has no such form.
+   * - 429 `too_many_requests`: XAPI throttle limit exceeded.
+   *
+   * @returns XAPI URL string based on the `selldone-xapi` meta tag.
+   */
+  GET_FORM_SCRIPT(shop_id: string | number, code: string) {
+    return `${this.GET_FORM(shop_id, code)}/script`;
   }
 
   //―――――――――――――――――――――― Language (Override packs)  ――――――――――――――――――――
