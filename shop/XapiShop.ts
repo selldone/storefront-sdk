@@ -12,9 +12,10 @@
  * Tread carefully, for you're treading on dreams.
  */
 
-import {APIAbstract, Map} from "@selldone/core-js";
+import { APIAbstract } from "@selldone/core-js/server/APIAbstract";
+import type { Map as ShopMap } from "@selldone/core-js/models/shop/map/map.model";
 import {XapiExchangeRate} from "./exchange-rates/XapiExchangeRate";
-import {ExchangeRate} from "@selldone/core-js";
+import type { ExchangeRate } from "@selldone/core-js/models/shop/payment/exchange_rate.model";
 import {StorefrontLocalStorages} from "@selldone/core-js/helper/local-storage/StorefrontLocalStorages";
 import {Shop} from "@selldone/core-js/models/shop/shop.model";
 import type {Basket} from "@selldone/core-js/models/shop/order/basket/basket.model";
@@ -71,11 +72,71 @@ export class XapiShop extends APIAbstract {
   public fetchShop(
     refresh: boolean = false,
   ): Promise<XapiShop.IGetShopInfoResponse> {
+    return this.requestShop(refresh);
+  }
+
+  private requestShop(refresh: boolean, query: Record<string, string> = {}) {
     const url = window.XAPI.GET_SHOP_INFO(this.shop_name);
     // @ts-ignore
     const guest_codes = StorefrontLocalStorages.GetShopHistoryGuestAllCodes().limit(10); // We use it to get pending transactions!
-    const params = { guest_codes: guest_codes, refresh: refresh ? 1 : null };
-    return this.getNow<XapiShop.IGetShopInfoResponse>(url, params);
+    return this.getNow<XapiShop.IGetShopInfoResponse>(url, {
+      guest_codes, refresh: refresh ? 1 : null, ...query,
+    });
+  }
+
+  /**
+   * The default storefront opts in with storefront_info=1. Reuse only public fields
+   * confirmed unchanged by the response. Custom layouts can always call fetchShop for full data.
+   */
+  public async fetchStorefrontShop(refresh = false): Promise<XapiShop.IGetShopInfoResponse> {
+    const current = window.shop as Partial<XapiShop.IGetShopInfoResponse["shop"]> & Record<string, unknown>;
+    if (current?.storefront_info !== 1 || !current.id || current.name !== this.shop_name) {
+      return this.fetchShop(refresh);
+    }
+
+    const { id, menus, menus_version } = current;
+    const query: Record<string, string> = { storefront_info: "1" };
+    if (menus_version && Array.isArray(menus) && menus.length &&
+      menus.every(row => row?.shop_id === id && row.menu !== undefined)) {
+      query.menus_version = menus_version;
+    }
+
+    // Keep the exact snapshot we sent. Vue can edit a field or switch shops while the request is in flight.
+    const snapshots = new Map<string, string>();
+    const fields = ["gateways", "shop_exchange_rates", "filters", "options", "countries",
+      "socials", "product_badges", "info", "transportations", "campaign"];
+    if (window.crypto?.subtle && typeof TextEncoder !== "undefined") {
+      const encoder = new TextEncoder();
+      await Promise.all(fields.map(async field => {
+        if (current[field] == null) return;
+        try {
+          const snapshot = JSON.stringify([id, field, current[field]]);
+          if (snapshot.length < 128) return; // Small fields cost less to send than to validate.
+          const digest = await window.crypto.subtle.digest("SHA-256", encoder.encode(snapshot));
+          query[field + "_version"] = Array.from(new Uint8Array(digest, 0, 16), b => b.toString(16).padStart(2, "0")).join("");
+          snapshots.set(field, snapshot);
+        } catch {
+          // No validator means the same request will include the full field.
+        }
+      }));
+    }
+
+    const data = await this.requestShop(refresh, query);
+    const shop = data.shop;
+    if (shop?.id !== id) return data;
+    if (menus && query.menus_version && shop.menus_version === query.menus_version && shop.menus === undefined) {
+      shop.menus = menus;
+    }
+    if (shop.storefront_info === 1 && Array.isArray(shop.unchanged)) {
+      for (const field of shop.unchanged) {
+        const snapshot = snapshots.get(field);
+        if (snapshot && !Object.prototype.hasOwnProperty.call(shop, field)) {
+          Object.assign(shop, { [field]: JSON.parse(snapshot)[2] });
+        }
+      }
+      delete shop.unchanged;
+    }
+    return data;
   }
 }
 
@@ -94,6 +155,10 @@ export namespace XapiShop {
       shop_exchange_rates: ExchangeRate[];
       gateways: Gateway[];
       menus: ShopMenu[];
+      /** Identifies the localized menu already available on this page. */
+      menus_version?: string;
+      storefront_info?: 1;
+      unchanged?: string[];
       product_badges: ProductBadge[];
 
       /**
@@ -130,7 +195,7 @@ export namespace XapiShop {
     /**
      * Represents a location with longitude and latitude.
      */
-    initial_location: Map.ILocation;
+    initial_location: ShopMap.ILocation;
 
     /**
      * List of viewed popups. Their stringified values should be included in the [S-Pops] header of requests.

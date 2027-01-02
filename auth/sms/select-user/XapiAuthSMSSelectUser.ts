@@ -13,7 +13,7 @@
  */
 
 import {XapiAuthSMS} from "@selldone/sdk-storefront/auth/sms/XapiAuthSMS";
-import {Customer} from "@selldone/core-js/models";
+import { Customer } from "@selldone/core-js/models/shop/customer/customer.model";
 import {XapiAuthSMSVerifyOtpTypes} from "@selldone/sdk-storefront/auth/sms/verify-otp/XapiAuthSMSVerifyOtp";
 
 /**

@@ -13,7 +13,11 @@
  * Tread carefully, for you're treading on dreams.
  */
 
-import {CDN, SelldoneCore, SetupService, URLS, User} from "@selldone/core-js";
+import { CDN } from "@selldone/core-js/server/CDN";
+import { SelldoneCore } from "@selldone/core-js/SelldoneCore";
+import { SetupService } from "@selldone/core-js/server/SetupService";
+import { URLS } from "@selldone/core-js/server/URLS";
+import type { User } from "@selldone/core-js/models/user/user.model";
 import {XapiUser} from "./user/XapiUser";
 import {XAPI} from "./apis/XAPI";
 import {XapiShop} from "./shop/XapiShop";
